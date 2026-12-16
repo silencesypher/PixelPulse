@@ -55,6 +55,8 @@ app.get("/pixel/:id.gif", async (req, res) => {
     if (recorded) {
       console.log(`📬 Open recorded | id=${id} | ip=${req.ip}`);
       broadcast({ type: "open", id });
+    } else {
+      console.log(`🙈 Not counted (sender's own browser or unknown id) | id=${id}`);
     }
   } catch (err) {
     // Even if the database is down, still send the image below.
@@ -101,7 +103,13 @@ app.post("/api/trackers", async (req, res) => {
   const { id, subject, recipient } = req.body || {};
   let tracker;
   try {
-    tracker = await store.createTracker({ id, subject, recipient });
+    tracker = await store.createTracker({
+      id,
+      subject,
+      recipient,
+      // Remembered so the sender's own browser loading the pixel isn't counted as an open.
+      creator: { ip: req.ip, userAgent: req.get("user-agent") || "" },
+    });
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }

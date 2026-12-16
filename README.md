@@ -143,13 +143,17 @@ With auto-tracking on, every email you send from Gmail (by clicking **Send** or 
 - The extension creates the tracker ID itself, so the pixel is in the email before Gmail sends it. The server is told in the background.
 - When you reply to a tracked email, the old pixel in the quoted text is removed, so your reply's opens aren't counted for the old email.
 - Clicking Send twice on the same draft (for example after a "missing recipient" error) keeps one tracker.
+- Your own browser loading the pixel while you send isn't counted. The server remembers the IP address and browser that created each tracker, and ignores pixel requests that match both. A phone on the same Wi-Fi still counts, because its browser is different.
+- The pixel is a transparent 1×1 image, so recipients don't see anything. To confirm it's there, use **Show original** in the received email and search for `pixel/`.
 
 Firefox asks for access to `mail.google.com` when you install the extension. Allow it, or tracking won't run.
 
 **Known limitations**
 - Opens are only counted when the recipient's mail client can reach your server, so tracking real emails needs the deployed server (see [Deploying](#️-deploying-to-render--mongodb-atlas-free)). `localhost` only works for local testing.
 - Gmail and other providers load images through their own proxies, so the IP and user agent of an open are the proxy's, not the reader's.
-- Viewing your own sent email can count as an open.
+- Viewing your own sent email in Gmail later can count as an open. Gmail loads the image through its proxy, which looks the same as a recipient on Gmail.
+- Some mail services load images automatically when an email *arrives*, before anyone reads it. Examples are Apple Mail's Privacy Protection and some company or college security scanners. These show up as opens the recipient didn't make.
+- If the recipient's mail app blocks images (for example "Ask before displaying external images"), their open isn't counted.
 - Gmail's page structure isn't a public API. If Gmail changes it, the selectors in `content/gmail.js` may need updating.
 
 Temporary add-ons are removed when Firefox closes. Load it again the same way, or click **Reload** on the debugging page after editing the code.

@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { UUID_RE, clean } = require("./shared");
+const { UUID_RE, clean, isSender } = require("./shared");
 
 const DATA_DIR = path.join(__dirname, "..", "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
@@ -43,7 +43,7 @@ async function init() {
 
 // If the id already exists, the email was re-sent (e.g. Send clicked twice),
 // so we just update its details.
-async function createTracker({ id, subject, recipient }) {
+async function createTracker({ id, subject, recipient, creator }) {
   if (id !== undefined && !UUID_RE.test(id)) throw new Error("id must be a random (v4) UUID");
 
   const existing = id && db.trackers[id];
@@ -59,6 +59,7 @@ async function createTracker({ id, subject, recipient }) {
     subject: clean(subject),
     recipient: clean(recipient),
     createdAt: new Date().toISOString(),
+    creator, // { ip, userAgent } of whoever created it (see recordOpen)
     opens: [],
   };
   db.trackers[tracker.id] = tracker;
@@ -84,10 +85,11 @@ async function deleteTracker(id) {
   return true;
 }
 
-// Returns false if the id is unknown (a random or deleted pixel URL).
+// Returns false if the id is unknown (a random or deleted pixel URL), or if
+// the request came from the sender's own browser (see isSender).
 async function recordOpen(id, { ip, userAgent }) {
   const t = db.trackers[id];
-  if (!t) return false;
+  if (!t || isSender(t.creator, { ip, userAgent })) return false;
   t.opens.push({ time: new Date().toISOString(), ip, userAgent });
   save();
   return true;

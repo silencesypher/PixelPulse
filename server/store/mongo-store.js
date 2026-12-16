@@ -37,7 +37,7 @@ async function summaryOf(id) {
 
 // "Upsert" = update if it exists, insert if it doesn't, in one atomic step.
 // Re-sending the same id (Send clicked twice) just updates the details.
-async function createTracker({ id, subject, recipient }) {
+async function createTracker({ id, subject, recipient, creator }) {
   if (id !== undefined && !UUID_RE.test(id)) throw new Error("id must be a random (v4) UUID");
   const _id = id || crypto.randomUUID();
 
@@ -45,7 +45,8 @@ async function createTracker({ id, subject, recipient }) {
     { _id },
     {
       $set: { subject: clean(subject), recipient: clean(recipient) },
-      $setOnInsert: { createdAt: new Date().toISOString(), opens: [] },
+      // creator = { ip, userAgent } of the sender's browser (see recordOpen)
+      $setOnInsert: { createdAt: new Date().toISOString(), creator, opens: [] },
     },
     { upsert: true }
   );
@@ -69,9 +70,11 @@ async function deleteTracker(id) {
 
 // $push adds the open to the array inside MongoDB, so two opens arriving at
 // the same moment can't overwrite each other.
+// The $nor skips requests from the sender's own browser: same IP AND same
+// browser as the creator (see isSender in shared.js for why).
 async function recordOpen(id, { ip, userAgent }) {
   const { matchedCount } = await trackers.updateOne(
-    { _id: id },
+    { _id: id, $nor: [{ "creator.ip": ip, "creator.userAgent": userAgent }] },
     { $push: { opens: { time: new Date().toISOString(), ip, userAgent } } }
   );
   return matchedCount === 1;
