@@ -1,9 +1,26 @@
-// PixelPulse popup: creates trackers and lists opens by calling the server's REST API.
+// PixelPulse popup: creates trackers and shows opens, with search, filters,
+// sorting and themes. The same page also works as a full-page dashboard
+// (popup.html?view=page), where the CSS switches to a two-column layout.
 
 const DEFAULT_SERVER = "http://localhost:3000";
 
-// Small helper so we don't write document.querySelector everywhere.
+// Small helpers so we don't write document.querySelector everywhere.
 const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+// Full-page mode: tells the CSS to use the wide, fluid layout.
+const isPage = new URLSearchParams(location.search).get("view") === "page";
+document.documentElement.classList.toggle("page", isPage);
+
+// ---------- Themes ----------
+// A theme is just a data-theme attribute on <html>; the CSS does the rest.
+// "system" removes it, so the CSS follows the OS light/dark setting.
+
+function applyTheme(theme = "system") {
+  if (theme === "system") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", theme);
+  $("#theme").value = theme;
+}
 
 // ---------- Settings (saved in the extension's local storage) ----------
 
@@ -67,27 +84,42 @@ async function copy(text, button) {
   setTimeout(() => (button.textContent = label), 1200);
 }
 
+// Wraps every match of `query` in <mark>, building DOM nodes instead of an
+// HTML string, so search highlighting can't be used for XSS either.
+function highlight(text, query) {
+  const fragment = document.createDocumentFragment();
+  if (!query) {
+    fragment.append(text);
+    return fragment;
+  }
+  const lower = text.toLowerCase();
+  let start = 0;
+  let index;
+  while ((index = lower.indexOf(query, start)) !== -1) {
+    fragment.append(text.slice(start, index), el("mark", "", text.slice(index, index + query.length)));
+    start = index + query.length;
+  }
+  fragment.append(text.slice(start));
+  return fragment;
+}
+
 // ---------- Tracker list ----------
 
-function renderTracker(tracker) {
+function renderTracker(tracker, query) {
   const item = el("li", "item");
 
-  const body = el("div", "item-body");
-  body.append(
-    el("div", "item-subject", tracker.subject || "(no subject)"),
-    el(
-      "div",
-      "item-meta",
-      [
-        tracker.recipient,
-        tracker.lastOpenedAt
-          ? `opened ${timeAgo(tracker.lastOpenedAt)}`
-          : `sent ${timeAgo(tracker.createdAt)}`,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    )
+  const subject = el("div", "item-subject");
+  subject.append(highlight(tracker.subject || "(no subject)", query));
+  subject.title = tracker.subject;
+
+  const meta = el("div", "item-meta");
+  if (tracker.recipient) meta.append(highlight(tracker.recipient, query), " · ");
+  meta.append(
+    tracker.lastOpenedAt ? `opened ${timeAgo(tracker.lastOpenedAt)}` : `sent ${timeAgo(tracker.createdAt)}`
   );
+
+  const body = el("div", "item-body");
+  body.append(subject, meta);
 
   const badge = el("span", "badge", String(tracker.openCount));
   badge.classList.toggle("opened", tracker.openCount > 0);
@@ -109,30 +141,86 @@ function renderTracker(tracker) {
   return item;
 }
 
-// Open counts from the last render, so we can flash rows that just got opened.
-let shownCounts = new Map();
+// All trackers from the cache, and what the user wants to see of them.
+let allTrackers = [];
+let hasCache = false;
+const view = { query: "", filter: "all", sort: "newest" };
 
-// Draws the list from the local cache (browser.storage.local). The popup never
+// Open counts from the last data load, so we can flash rows that just got opened.
+let shownCounts = new Map();
+let pulseIds = new Set();
+
+const FILTERS = {
+  all: () => true,
+  opened: (t) => t.openCount > 0,
+  unopened: (t) => t.openCount === 0,
+};
+
+const SORTS = {
+  newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  oldest: (a, b) => a.createdAt.localeCompare(b.createdAt),
+  opens: (a, b) => b.openCount - a.openCount,
+  recent: (a, b) => (b.lastOpenedAt || "").localeCompare(a.lastOpenedAt || ""),
+};
+
+function renderStats() {
+  const sent = allTrackers.length;
+  const opened = allTrackers.filter(FILTERS.opened).length;
+  const rate = sent ? Math.round((opened / sent) * 100) : 0;
+  const stat = (value, label) => {
+    const box = el("div", "stat");
+    box.append(el("b", "", String(value)), el("span", "", label));
+    return box;
+  };
+  $("#stats").replaceChildren(stat(sent, "tracked"), stat(opened, "opened"), stat(`${rate}%`, "open rate"));
+}
+
+// Filters, searches and sorts the in-memory list, then draws it. This runs on
+// every keystroke, so it never touches storage or the network: that's what
+// makes the filtering feel instant.
+function drawList() {
+  const query = view.query.trim().toLowerCase();
+  const matches = (t) =>
+    !query || t.subject.toLowerCase().includes(query) || t.recipient.toLowerCase().includes(query);
+
+  const visible = allTrackers.filter(FILTERS[view.filter]).filter(matches).sort(SORTS[view.sort]);
+
+  $("#list").replaceChildren(
+    ...visible.map((tracker) => {
+      const item = renderTracker(tracker, query);
+      if (pulseIds.has(tracker.id)) item.classList.add("pulse");
+      return item;
+    })
+  );
+  pulseIds.clear(); // flash once, not again on the next keystroke
+
+  const empty = $("#empty");
+  empty.hidden = !hasCache || visible.length > 0;
+  empty.textContent = allTrackers.length
+    ? "No emails match your search or filter."
+    : "No tracked emails yet. Create one above, or send an email from Gmail!";
+}
+
+// Loads the list from the local cache (browser.storage.local). The popup never
 // waits for the network to show something: the background script keeps the
-// cache fresh, and we redraw whenever it changes.
+// cache fresh, and we reload whenever it changes.
 async function render() {
   const { trackers, lastSync, syncError } = await browser.storage.local.get([
     "trackers",
     "lastSync",
     "syncError",
   ]);
-  const list = trackers || [];
+  hasCache = Boolean(trackers);
+  allTrackers = trackers || [];
 
-  const items = list.map((tracker) => {
-    const item = renderTracker(tracker);
-    const before = shownCounts.get(tracker.id);
-    if (before !== undefined && tracker.openCount > before) item.classList.add("pulse");
-    return item;
-  });
-  shownCounts = new Map(list.map((t) => [t.id, t.openCount]));
+  for (const t of allTrackers) {
+    const before = shownCounts.get(t.id);
+    if (before !== undefined && t.openCount > before) pulseIds.add(t.id);
+  }
+  shownCounts = new Map(allTrackers.map((t) => [t.id, t.openCount]));
 
-  $("#list").replaceChildren(...items);
-  $("#empty").hidden = !trackers || list.length > 0;
+  renderStats();
+  drawList();
   showError(syncError ? `${syncError}. Showing saved data.` : "");
   $("#sync-info").textContent = lastSync ? `Synced ${timeAgo(lastSync)}` : "Syncing…";
 }
@@ -143,11 +231,12 @@ function requestSync() {
   return browser.runtime.sendMessage({ type: "sync" });
 }
 
-// Redraw whenever the cache changes, whoever changed it.
+// React whenever storage changes, whoever changed it. This also keeps an open
+// popup and a full-page tab in sync with each other (theme included).
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && ("trackers" in changes || "syncError" in changes || "lastSync" in changes)) {
-    render();
-  }
+  if (area !== "local") return;
+  if ("trackers" in changes || "syncError" in changes || "lastSync" in changes) render();
+  if ("theme" in changes) applyTheme(changes.theme.newValue);
 });
 
 // ---------- Live connection to the server ----------
@@ -194,6 +283,47 @@ $("#copy-img").addEventListener("click", (e) => {
 
 $("#refresh").addEventListener("click", requestSync);
 
+// ---------- Search, filters, sort ----------
+
+$("#search").addEventListener("input", (event) => {
+  view.query = event.target.value;
+  drawList();
+});
+
+$$(".chip").forEach((chip) =>
+  chip.addEventListener("click", () => {
+    view.filter = chip.dataset.filter;
+    $$(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+    drawList();
+  })
+);
+
+$("#sort").addEventListener("change", (event) => {
+  view.sort = event.target.value;
+  drawList();
+});
+
+// Press "/" anywhere to jump to the search box (like GitHub or YouTube).
+document.addEventListener("keydown", (event) => {
+  const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
+  if (event.key === "/" && !typing) {
+    event.preventDefault();
+    $("#search").focus();
+  }
+});
+
+// ---------- Theme + full-page view ----------
+
+$("#theme").addEventListener("change", (event) => {
+  // Saving it is enough: storage.onChanged applies it here and in every other open view.
+  browser.storage.local.set({ theme: event.target.value });
+});
+
+$("#open-tab").addEventListener("click", () => {
+  browser.tabs.create({ url: browser.runtime.getURL("popup/popup.html?view=page") });
+  window.close();
+});
+
 $("#settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   await setServer($("#server-url").value.trim());
@@ -211,8 +341,9 @@ $("#auto-track").addEventListener("change", (event) => {
 // ---------- Start ----------
 
 (async () => {
+  const { autoTrack, theme } = await browser.storage.local.get(["autoTrack", "theme"]);
+  applyTheme(theme);
   $("#server-url").value = await getServer();
-  const { autoTrack } = await browser.storage.local.get("autoTrack");
   $("#auto-track").checked = autoTrack !== false; // on by default
 
   await render(); // 1. show cached data instantly

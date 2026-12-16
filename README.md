@@ -28,7 +28,7 @@ PixelPulse puts an invisible 1×1 **tracking pixel** in the emails you send. Whe
 
 | Layer     | Tech                                        |
 |-----------|---------------------------------------------|
-| Extension | Firefox WebExtension (Manifest V3), vanilla JS, HTML, CSS |
+| Extension | Firefox WebExtension (Manifest V3), vanilla JS, HTML, CSS (custom properties for themes, CSS Grid + media queries for layout) |
 | Backend   | Node.js, Express.js                         |
 | Real-time | Server-Sent Events (`EventSource`), `browser.alarms` background sync |
 | Storage   | Server: JSON file (`server/data/db.json`) · Extension: `browser.storage.local` for settings and the synced tracker cache |
@@ -43,7 +43,7 @@ PixelPulse/
 │   ├── content/
 │   │   └── gmail.js   # Adds the pixel when you send from Gmail
 │   ├── icons/icon.svg
-│   └── popup/         # Toolbar popup: create trackers, see opens, settings
+│   └── popup/         # Popup + full-page dashboard: trackers, search, filters, themes
 │       ├── popup.html
 │       ├── popup.css
 │       └── popup.js
@@ -79,6 +79,23 @@ In the popup you can:
 - **See tracked emails:** each one shows its open count (green once opened) and when it was last opened. ✕ deletes it.
 - **Change the server:** under **Settings**, set the server URL. It defaults to `http://localhost:3000`.
 - **Turn Gmail auto-tracking on or off:** use the checkbox under **Settings**. It's on by default.
+
+### 🔍 Search, filters and sorting
+
+- **Search** by subject or recipient as you type. Matches are highlighted. Press **/** anywhere to jump to the search box.
+- **Filter** with the **All / Opened / Unopened** chips.
+- **Sort** by newest, oldest, most opens, or most recently opened.
+- **Stats** at the top of the list show how many emails are tracked, how many were opened, and the open rate.
+
+Filtering runs on the locally cached list, so results update instantly, even offline.
+
+### 🎨 Themes
+
+Pick a theme from the menu in the header: **System** (follows your OS light/dark mode), **Dark**, **Light**, **Ocean** or **Sunset**. Your choice is saved and applied right away in every open PixelPulse view.
+
+### 📱 Responsive layout
+
+Click **⤢** in the popup header to open PixelPulse as a full-page dashboard in a tab. On wide screens it uses two columns, with the form and settings on the left and the list filling the right. On narrow screens, like the popup or a phone, everything stacks in one column.
 
 The dot in the header shows the live connection to the server: green means connected, red means offline. The "Synced …" line under the list shows when the data was last refreshed.
 

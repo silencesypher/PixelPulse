@@ -1,6 +1,12 @@
-/* PixelPulse popup styles. Colors live in variables so we can add themes later. */
+/* PixelPulse popup styles.
+   Every color comes from a CSS variable. A theme is just a different set of
+   values for those variables, chosen with <html data-theme="...">. */
 
-:root {
+/* ---------- Themes ---------- */
+
+/* Dark: the default, and what "System" uses when the OS is in dark mode */
+:root,
+[data-theme="dark"] {
   --bg: #0f1020;
   --card: #1a1b33;
   --border: #2b2d52;
@@ -10,37 +16,152 @@
   --accent-2: #00d4ff;
   --danger: #ff4d6d;
   --ok: #2ee59d;
-  --radius: 10px;
+  --on-ok: #06281a;
+  color-scheme: dark; /* native controls (selects, scrollbars) match too */
 }
+
+/* "System" (no data-theme) follows the operating system's light mode */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --bg: #f4f5fb;
+    --card: #ffffff;
+    --border: #dfe1ee;
+    --text: #1c1d33;
+    --muted: #62658a;
+    --accent: #6246ea;
+    --accent-2: #0aa5d8;
+    --danger: #d6284b;
+    --ok: #12b76a;
+    --on-ok: #ffffff;
+    color-scheme: light;
+  }
+}
+
+[data-theme="light"] {
+  --bg: #f4f5fb;
+  --card: #ffffff;
+  --border: #dfe1ee;
+  --text: #1c1d33;
+  --muted: #62658a;
+  --accent: #6246ea;
+  --accent-2: #0aa5d8;
+  --danger: #d6284b;
+  --ok: #12b76a;
+  --on-ok: #ffffff;
+  color-scheme: light;
+}
+
+[data-theme="ocean"] {
+  --bg: #04192b;
+  --card: #0a2740;
+  --border: #133b5c;
+  --text: #e3f2fd;
+  --muted: #8db3cf;
+  --accent: #1fb6ff;
+  --accent-2: #2ee5c7;
+  --danger: #ff6b6b;
+  --ok: #2ee5c7;
+  --on-ok: #032b26;
+  color-scheme: dark;
+}
+
+[data-theme="sunset"] {
+  --bg: #1f0f1a;
+  --card: #2d1626;
+  --border: #4a2340;
+  --text: #fde8ef;
+  --muted: #c99ab0;
+  --accent: #ff6b6b;
+  --accent-2: #ffb347;
+  --danger: #ff4d6d;
+  --ok: #ffd166;
+  --on-ok: #3a2600;
+  color-scheme: dark;
+}
+
+:root { --radius: 10px; }
+
+/* ---------- Base ---------- */
 
 * { box-sizing: border-box; }
 
 body {
-  width: 360px;
   margin: 0;
   padding: 12px;
   background: var(--bg);
   color: var(--text);
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  transition: background-color .2s, color .2s;
 }
+
+/* As a toolbar popup the size is fixed; as a full page (?view=page) it's fluid */
+html:not(.page) body { width: 360px; }
+.page body { max-width: 1100px; margin: 0 auto; padding: 20px; }
+.page #open-tab { display: none; }
 
 h1 { font-size: 17px; margin: 0; flex: 1; }
 h2 { font-size: 13px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ---------- Header ---------- */
+
 .header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .logo { width: 28px; height: 28px; }
 
+.theme-select, .sort {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 /* Server status dot: grey = checking, green = online, red = offline */
-.status { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.status { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
 .status.online { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .status.offline { background: var(--danger); }
+
+/* ---------- Responsive layout ----------
+   Narrow (popup, phones): one column.
+   Wide full page: form + settings on the left, the list fills the right. */
+
+.layout {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "create" "list" "settings";
+}
+.area-create { grid-area: create; }
+.area-list { grid-area: list; }
+.area-settings { grid-area: settings; }
+
+@media (min-width: 760px) {
+  .page .layout {
+    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-areas:
+      "create list"
+      "settings list";
+    align-items: start;
+  }
+  .page .list { max-height: calc(100vh - 260px); }
+  .page h1 { font-size: 22px; }
+}
+
+/* ---------- Cards and forms ---------- */
 
 .card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 12px;
-  margin-bottom: 10px;
+  min-width: 0;
 }
 
 form { display: flex; flex-direction: column; gap: 6px; }
@@ -54,6 +175,7 @@ form { display: flex; flex-direction: column; gap: 6px; }
 
 input {
   flex: 1;
+  min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -61,7 +183,7 @@ input {
   color: var(--text);
   font: inherit;
 }
-input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+input:focus, select:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .btn {
   padding: 7px 10px;
@@ -96,30 +218,61 @@ input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 }
 
 .hint { color: var(--muted); margin: 0 0 6px; }
-.sync-info { color: var(--muted); font-size: 11px; margin: 8px 0 0; text-align: right; }
-
-/* A tracker that just got a new open flashes once */
-@keyframes pulse {
-  from { background: color-mix(in srgb, var(--ok) 25%, transparent); }
-  to { background: transparent; }
-}
-.item.pulse { animation: pulse 1.5s ease-out; }
 .error { color: var(--danger); margin: 0 0 6px; }
+.sync-info { color: var(--muted); font-size: 11px; margin: 8px 0 0; text-align: right; }
+.empty { text-align: center; padding: 12px 0; }
+
+/* ---------- Stats, search, filters ---------- */
+
+.stats { display: flex; gap: 6px; margin: 8px 0; }
+.stat {
+  flex: 1;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--bg);
+  text-align: center;
+}
+.stat b { display: block; font-size: 16px; }
+.stat span { color: var(--muted); font-size: 11px; }
+
+.search { margin-bottom: 6px; }
+.search .sort { flex: none; align-self: stretch; }
+.toolbar { margin-bottom: 4px; }
+
+.chips { display: flex; gap: 4px; }
+.chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.chip:hover { color: var(--text); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Search matches */
+mark { background: color-mix(in srgb, var(--accent-2) 35%, transparent); color: inherit; border-radius: 3px; }
+
+/* ---------- Tracker list ---------- */
 
 .list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
 .item {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 0;
+  padding: 8px 4px;
   border-top: 1px solid var(--border);
+  border-radius: 6px;
 }
 .item:first-child { border-top: none; }
 .item-body { flex: 1; min-width: 0; }
 .item-subject { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.item-meta { color: var(--muted); font-size: 11px; }
+.item-meta { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Open-count badge: grey when unopened, green once opened */
+/* Open-count badge: grey when unopened, colored once opened */
 .badge {
   min-width: 26px;
   padding: 2px 8px;
@@ -128,4 +281,17 @@ input:focus { outline: 2px solid var(--accent); border-color: transparent; }
   text-align: center;
   font-weight: 700;
 }
-.badge.opened { background: var(--ok); color: #062; }
+.badge.opened { background: var(--ok); color: var(--on-ok); }
+
+/* A tracker that just got a new open flashes once */
+@keyframes pulse {
+  from { background: color-mix(in srgb, var(--ok) 25%, transparent); }
+  to { background: transparent; }
+}
+.item.pulse { animation: pulse 1.5s ease-out; }
+
+/* Respect users who turn off animations in their OS */
+@media (prefers-reduced-motion: reduce) {
+  .item.pulse { animation: none; }
+  body { transition: none; }
+}

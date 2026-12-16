@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PixelPulse</title>
   <link rel="stylesheet" href="popup.css">
 </head>
@@ -9,52 +10,85 @@
   <header class="header">
     <img src="../icons/icon.svg" alt="" class="logo">
     <h1>PixelPulse</h1>
+
+    <label class="sr-only" for="theme">Theme</label>
+    <select id="theme" class="theme-select" title="Theme">
+      <option value="system">🖥️ System</option>
+      <option value="dark">🌙 Dark</option>
+      <option value="light">☀️ Light</option>
+      <option value="ocean">🌊 Ocean</option>
+      <option value="sunset">🌅 Sunset</option>
+    </select>
+
+    <button id="open-tab" class="btn btn-icon" title="Open as full page">⤢</button>
     <span id="status" class="status" title="Checking server…"></span>
   </header>
 
-  <!-- Create a tracker for the next email you send -->
-  <section class="card">
-    <h2>New tracker</h2>
-    <form id="create-form">
-      <input id="subject" type="text" placeholder="Email subject" maxlength="200" required>
-      <input id="recipient" type="text" placeholder="Recipient (optional)" maxlength="200">
-      <button type="submit" class="btn btn-primary">Create tracking pixel</button>
-    </form>
+  <!-- On narrow screens these stack; on wide screens the list gets its own column -->
+  <main class="layout">
+    <!-- Create a tracker for the next email you send -->
+    <section class="card area-create">
+      <h2>New tracker</h2>
+      <form id="create-form">
+        <input id="subject" type="text" placeholder="Email subject" maxlength="200" required>
+        <input id="recipient" type="text" placeholder="Recipient (optional)" maxlength="200">
+        <button type="submit" class="btn btn-primary">Create tracking pixel</button>
+      </form>
 
-    <div id="result" class="result" hidden>
-      <p class="hint">Paste this into your email's HTML, or copy the URL:</p>
-      <code id="pixel-url"></code>
-      <div class="row">
-        <button id="copy-url" class="btn">Copy URL</button>
-        <button id="copy-img" class="btn">Copy &lt;img&gt; tag</button>
+      <div id="result" class="result" hidden>
+        <p class="hint">Paste this into your email's HTML, or copy the URL:</p>
+        <code id="pixel-url"></code>
+        <div class="row">
+          <button id="copy-url" class="btn">Copy URL</button>
+          <button id="copy-img" class="btn">Copy &lt;img&gt; tag</button>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Every tracker the server knows about -->
-  <section class="card">
-    <div class="row space-between">
-      <h2>Tracked emails</h2>
-      <button id="refresh" class="btn btn-icon" title="Refresh">⟳</button>
-    </div>
-    <p id="error" class="error" hidden></p>
-    <ul id="list" class="list"></ul>
-    <p id="empty" class="hint" hidden>No tracked emails yet. Create one above!</p>
-    <p id="sync-info" class="sync-info"></p>
-  </section>
+    <!-- Every tracked email, with search, filters and sorting -->
+    <section class="card area-list">
+      <div class="row space-between">
+        <h2>Tracked emails</h2>
+        <button id="refresh" class="btn btn-icon" title="Refresh">⟳</button>
+      </div>
 
-  <!-- Which server to talk to: localhost now, Render later -->
-  <details class="card settings">
-    <summary>Settings</summary>
-    <form id="settings-form" class="row">
-      <input id="server-url" type="url" placeholder="http://localhost:3000" required>
-      <button type="submit" class="btn">Save</button>
-    </form>
-    <label class="toggle">
-      <input id="auto-track" type="checkbox">
-      Auto-track emails I send from Gmail
-    </label>
-  </details>
+      <div id="stats" class="stats"></div>
+
+      <div class="search row">
+        <input id="search" type="search" placeholder="Search emails…  ( / )" title="Search by subject or recipient" aria-label="Search">
+        <select id="sort" class="sort" aria-label="Sort">
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+          <option value="opens">Most opens</option>
+          <option value="recent">Recently opened</option>
+        </select>
+      </div>
+
+      <div class="chips toolbar" role="group" aria-label="Filter">
+        <button class="chip" data-filter="all" aria-pressed="true">All</button>
+        <button class="chip" data-filter="opened" aria-pressed="false">Opened</button>
+        <button class="chip" data-filter="unopened" aria-pressed="false">Unopened</button>
+      </div>
+
+      <p id="error" class="error" hidden></p>
+      <ul id="list" class="list"></ul>
+      <p id="empty" class="hint empty" hidden></p>
+      <p id="sync-info" class="sync-info"></p>
+    </section>
+
+    <!-- Which server to talk to: localhost now, Render later -->
+    <details class="card settings area-settings">
+      <summary>Settings</summary>
+      <form id="settings-form" class="row">
+        <input id="server-url" type="url" placeholder="http://localhost:3000" required>
+        <button type="submit" class="btn">Save</button>
+      </form>
+      <label class="toggle">
+        <input id="auto-track" type="checkbox">
+        Auto-track emails I send from Gmail
+      </label>
+    </details>
+  </main>
 
   <script src="popup.js"></script>
 </body>
