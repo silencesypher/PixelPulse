@@ -99,7 +99,7 @@ function renderTracker(tracker) {
     if (!confirm(`Stop tracking "${tracker.subject}"?`)) return;
     try {
       await api(`/api/trackers/${tracker.id}`, { method: "DELETE" });
-      loadTrackers();
+      requestSync();
     } catch (err) {
       showError(err.message);
     }
@@ -109,19 +109,59 @@ function renderTracker(tracker) {
   return item;
 }
 
-async function loadTrackers() {
-  try {
-    const trackers = await api("/api/trackers");
-    setStatus(true);
-    showError("");
-    $("#list").replaceChildren(...trackers.map(renderTracker));
-    $("#empty").hidden = trackers.length > 0;
-  } catch {
-    setStatus(false);
-    showError(`Can't reach the server at ${await getServer()}. Is it running?`);
-    $("#list").replaceChildren();
-    $("#empty").hidden = true;
+// Open counts from the last render, so we can flash rows that just got opened.
+let shownCounts = new Map();
+
+// Draws the list from the local cache (browser.storage.local). The popup never
+// waits for the network to show something: the background script keeps the
+// cache fresh, and we redraw whenever it changes.
+async function render() {
+  const { trackers, lastSync, syncError } = await browser.storage.local.get([
+    "trackers",
+    "lastSync",
+    "syncError",
+  ]);
+  const list = trackers || [];
+
+  const items = list.map((tracker) => {
+    const item = renderTracker(tracker);
+    const before = shownCounts.get(tracker.id);
+    if (before !== undefined && tracker.openCount > before) item.classList.add("pulse");
+    return item;
+  });
+  shownCounts = new Map(list.map((t) => [t.id, t.openCount]));
+
+  $("#list").replaceChildren(...items);
+  $("#empty").hidden = !trackers || list.length > 0;
+  showError(syncError ? `${syncError}. Showing saved data.` : "");
+  $("#sync-info").textContent = lastSync ? `Synced ${timeAgo(lastSync)}` : "Syncing…";
+}
+
+// Ask the background script to fetch fresh data. The cache change then
+// triggers render() through storage.onChanged below.
+function requestSync() {
+  return browser.runtime.sendMessage({ type: "sync" });
+}
+
+// Redraw whenever the cache changes, whoever changed it.
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && ("trackers" in changes || "syncError" in changes || "lastSync" in changes)) {
+    render();
   }
+});
+
+// ---------- Live connection to the server ----------
+// While the popup is open we listen to the server's event stream, so a new
+// open shows up within a second instead of at the next 30-second sync.
+
+let events = null;
+
+async function connectLive() {
+  events?.close();
+  events = new EventSource(`${await getServer()}/api/events`);
+  events.onopen = () => setStatus(true);
+  events.onerror = () => setStatus(false); // EventSource retries by itself
+  events.onmessage = () => requestSync(); // "something changed" → fetch the details
 }
 
 // ---------- Event handlers ----------
@@ -139,7 +179,7 @@ $("#create-form").addEventListener("submit", async (event) => {
     $("#pixel-url").textContent = tracker.pixelUrl;
     $("#result").hidden = false;
     event.target.reset();
-    loadTrackers();
+    requestSync();
   } catch (err) {
     showError(err.message);
   }
@@ -152,12 +192,15 @@ $("#copy-img").addEventListener("click", (e) => {
   copy(`<img src="${url}" width="1" height="1" alt="" style="border:0">`, e.target);
 });
 
-$("#refresh").addEventListener("click", loadTrackers);
+$("#refresh").addEventListener("click", requestSync);
 
 $("#settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   await setServer($("#server-url").value.trim());
-  loadTrackers();
+  // The cached list belongs to the old server, so throw it away.
+  await browser.storage.local.remove(["trackers", "lastSync", "unseenOpens"]);
+  connectLive();
+  requestSync();
 });
 
 // The Gmail content script listens for this setting and reacts right away.
@@ -171,5 +214,12 @@ $("#auto-track").addEventListener("change", (event) => {
   $("#server-url").value = await getServer();
   const { autoTrack } = await browser.storage.local.get("autoTrack");
   $("#auto-track").checked = autoTrack !== false; // on by default
-  loadTrackers();
+
+  await render(); // 1. show cached data instantly
+  browser.runtime.sendMessage({ type: "markSeen" }); // 2. clear the toolbar badge
+  requestSync(); // 3. fetch fresh data in the background
+  connectLive(); // 4. listen for live updates while open
+
+  // Keep "5 min ago" labels current while the popup stays open.
+  setInterval(render, 30_000);
 })();

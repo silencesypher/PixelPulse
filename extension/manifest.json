@@ -37,5 +37,5 @@
     }
   ],
 
-  "permissions": ["storage"]
+  "permissions": ["storage", "alarms", "notifications"]
 }

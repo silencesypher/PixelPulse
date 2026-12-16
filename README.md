@@ -1,8 +1,8 @@
 # 📬⚡ PixelPulse
 
-> Know when your email is opened: an email open tracker, built as a Firefox extension with a Node.js backend.
+> Know the moment your email is opened: a real-time email open tracker, built as a Firefox extension with a Node.js backend.
 
-PixelPulse puts an invisible 1×1 **tracking pixel** in the emails you send. When the recipient opens the email, their mail client loads that image from the PixelPulse server. The server records the open, and the extension's popup shows how many times each email was opened.
+PixelPulse puts an invisible 1×1 **tracking pixel** in the emails you send. When the recipient opens the email, their mail client loads that image from the PixelPulse server. The server records the open and pushes it to the extension right away, which updates the popup, shows a notification and puts a badge on the toolbar icon.
 
 ## 🧠 How it works
 
@@ -10,12 +10,19 @@ PixelPulse puts an invisible 1×1 **tracking pixel** in the emails you send. Whe
  ┌──────────────┐  1. create tracker   ┌──────────────────┐
  │   Firefox    │ ───────────────────▶ │  Node + Express  │
  │  Extension   │ ◀─────────────────── │      server      │
- │ (vanilla JS) │  4. fetch opens      └──────────────────┘
- └──────────────┘                              ▲
+ │ (vanilla JS) │  4. live push (SSE)  └──────────────────┘
+ └──────────────┘     + sync every 30 s            ▲
         │ 2. pixel injected in email           │ 3. recipient opens email →
         ▼                                      │    <img src=".../pixel/:id.gif">
    📧 Gmail compose  ──── sent ────▶  📥 Recipient's inbox
 ```
+
+### 🔄 Real-time updates and local sync
+
+- **Local cache:** the background script copies the tracker list into `browser.storage.local`. The popup draws from that cache, so it opens instantly and still shows your data when the server is offline, with a "Showing saved data" note.
+- **Live push:** while the popup is open, it keeps a [Server-Sent Events](https://developer.mozilla.org/docs/Web/API/Server-sent_events) connection to `/api/events`. When an email is opened, the server pushes a message, and the row updates and flashes within a second.
+- **Background sync:** when the popup is closed, an alarm wakes the background script every 30 seconds to check for new opens.
+- **Notifications and badge:** each new open shows a Firefox notification and adds to a count on the toolbar icon. Opening the popup clears the count.
 
 ## 🛠️ Tech stack
 
@@ -23,7 +30,8 @@ PixelPulse puts an invisible 1×1 **tracking pixel** in the emails you send. Whe
 |-----------|---------------------------------------------|
 | Extension | Firefox WebExtension (Manifest V3), vanilla JS, HTML, CSS |
 | Backend   | Node.js, Express.js                         |
-| Storage   | Server: JSON file (`server/data/db.json`) · Extension: `browser.storage.local` for settings |
+| Real-time | Server-Sent Events (`EventSource`), `browser.alarms` background sync |
+| Storage   | Server: JSON file (`server/data/db.json`) · Extension: `browser.storage.local` for settings and the synced tracker cache |
 
 ## 📁 Project structure
 
@@ -31,7 +39,7 @@ PixelPulse puts an invisible 1×1 **tracking pixel** in the emails you send. Whe
 PixelPulse/
 ├── extension/   # Firefox extension (Manifest V3)
 │   ├── manifest.json  # Extension name, permissions, scripts, popup
-│   ├── background.js  # Talks to the server for content scripts
+│   ├── background.js  # Syncs data to local storage, notifications, badge
 │   ├── content/
 │   │   └── gmail.js   # Adds the pixel when you send from Gmail
 │   ├── icons/icon.svg
@@ -40,7 +48,7 @@ PixelPulse/
 │       ├── popup.css
 │       └── popup.js
 └── server/      # Node.js + Express tracking backend
-    ├── index.js       # Express app: tracking pixel, REST API, CORS
+    ├── index.js       # Express app: tracking pixel, REST API, live events, CORS
     ├── store.js       # In-memory store saved to data/db.json
     └── package.json
 ```
@@ -72,7 +80,9 @@ In the popup you can:
 - **Change the server:** under **Settings**, set the server URL. It defaults to `http://localhost:3000`.
 - **Turn Gmail auto-tracking on or off:** use the checkbox under **Settings**. It's on by default.
 
-The dot in the header shows whether the server can be reached: green means online, red means offline.
+The dot in the header shows the live connection to the server: green means connected, red means offline. The "Synced …" line under the list shows when the data was last refreshed.
+
+Firefox asks for permission to show notifications when you install the extension.
 
 ### ✉️ Automatic tracking in Gmail
 
@@ -102,6 +112,7 @@ Temporary add-ons are removed when Firefox closes. Load it again the same way, o
 | `GET`    | `/api/trackers`      | Lists all trackers, newest first, with `openCount` and `lastOpenedAt` |
 | `GET`    | `/api/trackers/:id`  | One tracker, including every open (`time`, `ip`, `userAgent`) |
 | `DELETE` | `/api/trackers/:id`  | Deletes a tracker and its opens |
+| `GET`    | `/api/events`        | Server-Sent Events stream. Sends `{ "type": "open" \| "created" \| "deleted", "id" }` whenever a tracker changes |
 
 The pixel is sent with `no-cache` headers, so every open reaches the server. Unknown ids still get the pixel, so an email never shows a broken image.
 

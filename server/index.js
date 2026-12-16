@@ -1,5 +1,6 @@
 // PixelPulse server: serves an invisible 1x1 tracking pixel, records each open,
-// and exposes a REST API the extension uses to create and read trackers.
+// exposes a REST API the extension uses to create and read trackers, and
+// pushes live updates to the extension over Server-Sent Events.
 
 const express = require("express");
 const store = require("./store");
@@ -51,6 +52,7 @@ app.get("/pixel/:id.gif", (req, res) => {
 
   if (recorded) {
     console.log(`📬 Open recorded | id=${id} | ip=${req.ip}`);
+    broadcast({ type: "open", id });
   }
 
   // Always send the pixel, even for unknown ids, so the email never shows a broken image.
@@ -76,6 +78,7 @@ app.post("/api/trackers", (req, res) => {
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
+  broadcast({ type: "created", id: tracker.id });
   res.status(201).json({
     ...tracker,
     pixelUrl: `${baseUrl(req)}/pixel/${tracker.id}.gif`,
@@ -99,8 +102,42 @@ app.delete("/api/trackers/:id", (req, res) => {
   if (!store.deleteTracker(req.params.id)) {
     return res.status(404).json({ error: "Tracker not found" });
   }
+  broadcast({ type: "deleted", id: req.params.id });
   res.sendStatus(204);
 });
+
+// ---------- Live updates (Server-Sent Events) ----------
+// Instead of the extension asking "anything new?" over and over (polling),
+// it opens ONE long-lived request here and the server pushes a message
+// down it whenever something happens. The browser's EventSource API
+// reconnects automatically if the connection drops.
+
+const clients = new Set();
+
+app.get("/api/events", (req, res) => {
+  res.set({
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no", // ask proxies not to hold messages back
+  });
+  res.flushHeaders();
+  res.write("retry: 5000\n\n"); // tell the browser to retry after 5 s if disconnected
+  clients.add(res);
+  req.on("close", () => clients.delete(res));
+});
+
+// Each SSE message is "data: <text>" followed by a blank line.
+function broadcast(event) {
+  const message = `data: ${JSON.stringify(event)}\n\n`;
+  for (const client of clients) client.write(message);
+}
+
+// Hosting platforms close connections that stay silent too long.
+// A comment line (starting with ":") every 25 s keeps the stream alive.
+setInterval(() => {
+  for (const client of clients) client.write(": ping\n\n");
+}, 25_000);
 
 app.listen(PORT, () => {
   console.log(`⚡ PixelPulse server running on http://localhost:${PORT}`);
