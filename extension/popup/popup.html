@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PixelPulse</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <img src="../icons/icon.svg" alt="" class="logo">
+    <h1>PixelPulse</h1>
+    <span id="status" class="status" title="Checking server…"></span>
+  </header>
+
+  <!-- Create a tracker for the next email you send -->
+  <section class="card">
+    <h2>New tracker</h2>
+    <form id="create-form">
+      <input id="subject" type="text" placeholder="Email subject" maxlength="200" required>
+      <input id="recipient" type="text" placeholder="Recipient (optional)" maxlength="200">
+      <button type="submit" class="btn btn-primary">Create tracking pixel</button>
+    </form>
+
+    <div id="result" class="result" hidden>
+      <p class="hint">Paste this into your email's HTML, or copy the URL:</p>
+      <code id="pixel-url"></code>
+      <div class="row">
+        <button id="copy-url" class="btn">Copy URL</button>
+        <button id="copy-img" class="btn">Copy &lt;img&gt; tag</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Every tracker the server knows about -->
+  <section class="card">
+    <div class="row space-between">
+      <h2>Tracked emails</h2>
+      <button id="refresh" class="btn btn-icon" title="Refresh">⟳</button>
+    </div>
+    <p id="error" class="error" hidden></p>
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="hint" hidden>No tracked emails yet. Create one above!</p>
+  </section>
+
+  <!-- Which server to talk to: localhost now, Render later -->
+  <details class="card settings">
+    <summary>Settings</summary>
+    <form id="settings-form" class="row">
+      <input id="server-url" type="url" placeholder="http://localhost:3000" required>
+      <button type="submit" class="btn">Save</button>
+    </form>
+  </details>
+
+  <script src="popup.js"></script>
+</body>
+</html>

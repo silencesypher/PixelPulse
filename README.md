@@ -30,7 +30,13 @@ PixelPulse puts an invisible 1×1 **tracking pixel** in the emails you send. Whe
 
 ```
 PixelPulse/
-├── extension/   # Firefox extension (popup UI, content script, background)
+├── extension/   # Firefox extension (Manifest V3)
+│   ├── manifest.json  # Extension name, permissions, popup
+│   ├── icons/icon.svg
+│   └── popup/         # Toolbar popup: create trackers, see opens, settings
+│       ├── popup.html
+│       ├── popup.css
+│       └── popup.js
 └── server/      # Node.js + Express tracking backend
     ├── index.js       # Express app: tracking pixel, REST API, CORS
     ├── store.js       # In-memory store saved to data/db.json
@@ -50,6 +56,22 @@ npm run dev     # restarts on file changes (or: npm start)
 The server starts on `http://localhost:3000`. Set the `PORT` environment variable to use another port.
 
 Trackers and opens are saved to `server/data/db.json`, which git ignores, so they survive a restart.
+
+## 🦊 Loading the extension in Firefox
+
+1. Start the server (see above).
+2. In Firefox, go to `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and pick `extension/manifest.json`.
+4. Click the PixelPulse icon in the toolbar. You may need to pin it from the 🧩 extensions menu first.
+
+In the popup you can:
+- **Create a tracker:** enter a subject and an optional recipient, then copy the pixel URL or a ready-made `<img>` tag into your email.
+- **See tracked emails:** each one shows its open count (green once opened) and when it was last opened. ✕ deletes it.
+- **Change the server:** under **Settings**, set the server URL. It defaults to `http://localhost:3000`.
+
+The dot in the header shows whether the server can be reached: green means online, red means offline.
+
+Temporary add-ons are removed when Firefox closes. Load it again the same way, or click **Reload** on the debugging page after editing the code.
 
 ## 🔌 API
 

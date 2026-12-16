@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "PixelPulse",
+  "version": "0.1.0",
+  "description": "Know the moment your email is opened. Real-time email open tracking with invisible pixels.",
+
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pixelpulse@example.com",
+      "strict_min_version": "115.0",
+      "data_collection_permissions": {
+        "required": ["personalCommunications", "personallyIdentifyingInfo"]
+      }
+    }
+  },
+
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+
+  "action": {
+    "default_title": "PixelPulse",
+    "default_icon": "icons/icon.svg",
+    "default_popup": "popup/popup.html"
+  },
+
+  "permissions": ["storage"]
+}
