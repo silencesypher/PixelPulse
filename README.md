@@ -32,8 +32,51 @@ PixelPulse puts an invisible 1×1 **tracking pixel** in the emails you send. Whe
 PixelPulse/
 ├── extension/   # Firefox extension (popup UI, content script, background)
 └── server/      # Node.js + Express tracking backend
+    ├── index.js       # Express app: tracking pixel, REST API, CORS
+    ├── store.js       # In-memory store saved to data/db.json
+    └── package.json
 ```
 
+## 🚀 Running the server locally
+
+Requires Node.js 18+.
+
+```bash
+cd server
+npm install
+npm run dev     # restarts on file changes (or: npm start)
+```
+
+The server starts on `http://localhost:3000`. Set the `PORT` environment variable to use another port.
+
+Trackers and opens are saved to `server/data/db.json`, which git ignores, so they survive a restart.
+
+## 🔌 API
+
+| Method   | Endpoint             | Description |
+|----------|----------------------|-------------|
+| `GET`    | `/`                  | Health check. Returns `{ "name": "PixelPulse", "status": "ok" }` |
+| `GET`    | `/pixel/:id.gif`     | Returns a transparent 1×1 GIF and records an open if `id` is a known tracker |
+| `POST`   | `/api/trackers`      | Creates a tracker. Body: `{ "subject", "recipient" }`. Returns the tracker plus its `pixelUrl` |
+| `GET`    | `/api/trackers`      | Lists all trackers, newest first, with `openCount` and `lastOpenedAt` |
+| `GET`    | `/api/trackers/:id`  | One tracker, including every open (`time`, `ip`, `userAgent`) |
+| `DELETE` | `/api/trackers/:id`  | Deletes a tracker and its opens |
+
+The pixel is sent with `no-cache` headers, so every open reaches the server. Unknown ids still get the pixel, so an email never shows a broken image.
+
+### Try it
+
+```bash
+# 1. Create a tracker
+curl -X POST http://localhost:3000/api/trackers \
+  -H "Content-Type: application/json" \
+  -d '{"subject":"Hello","recipient":"friend@example.com"}'
+
+# 2. Open the returned pixelUrl in your browser (this counts as an "open")
+
+# 3. See the open
+curl http://localhost:3000/api/trackers
+```
 
 ## 📜 License
 

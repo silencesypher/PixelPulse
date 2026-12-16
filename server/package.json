@@ -1,0 +1,17 @@
+{
+  "name": "pixelpulse-server",
+  "version": "1.0.0",
+  "description": "PixelPulse tracking server",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
