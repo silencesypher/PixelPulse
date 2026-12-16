@@ -69,8 +69,13 @@ app.get("/pixel/:id.gif", (req, res) => {
 
 // Create a tracker for an email you are about to send.
 app.post("/api/trackers", (req, res) => {
-  const { subject, recipient } = req.body || {};
-  const tracker = store.createTracker({ subject, recipient });
+  const { id, subject, recipient } = req.body || {};
+  let tracker;
+  try {
+    tracker = store.createTracker({ id, subject, recipient });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
   res.status(201).json({
     ...tracker,
     pixelUrl: `${baseUrl(req)}/pixel/${tracker.id}.gif`,

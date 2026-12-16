@@ -40,9 +40,25 @@ function summarize(t) {
   };
 }
 
-function createTracker({ subject = "", recipient = "" }) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// The extension may send its own random id (it must put the pixel in the email
+// before the server replies). If that id already exists, the email was re-sent
+// (e.g. Send was clicked twice), so we just update its details.
+function createTracker({ id, subject = "", recipient = "" }) {
+  if (id !== undefined && !UUID_RE.test(id)) {
+    throw new Error("id must be a random (v4) UUID");
+  }
+  const existing = id && db.trackers[id];
+  if (existing) {
+    existing.subject = String(subject).slice(0, 200);
+    existing.recipient = String(recipient).slice(0, 200);
+    save();
+    return summarize(existing);
+  }
+
   const tracker = {
-    id: crypto.randomUUID(), // unguessable, so nobody can fake opens for your emails
+    id: id || crypto.randomUUID(), // unguessable, so nobody can fake opens for your emails
     subject: String(subject).slice(0, 200),
     recipient: String(recipient).slice(0, 200),
     createdAt: new Date().toISOString(),

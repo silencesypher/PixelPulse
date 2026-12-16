@@ -49,6 +49,8 @@ form { display: flex; flex-direction: column; gap: 6px; }
 .row h2 { margin: 0; }
 .settings form { flex-direction: row; margin-top: 8px; }
 .settings summary { cursor: pointer; color: var(--muted); }
+.toggle { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
+.toggle input { flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
 
 input {
   flex: 1;

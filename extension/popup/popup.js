@@ -160,9 +160,16 @@ $("#settings-form").addEventListener("submit", async (event) => {
   loadTrackers();
 });
 
+// The Gmail content script listens for this setting and reacts right away.
+$("#auto-track").addEventListener("change", (event) => {
+  browser.storage.local.set({ autoTrack: event.target.checked });
+});
+
 // ---------- Start ----------
 
 (async () => {
   $("#server-url").value = await getServer();
+  const { autoTrack } = await browser.storage.local.get("autoTrack");
+  $("#auto-track").checked = autoTrack !== false; // on by default
   loadTrackers();
 })();
