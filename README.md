@@ -34,16 +34,6 @@ PixelPulse/
 └── server/      # Node.js + Express tracking backend
 ```
 
-## 🗺️ Build roadmap
-
-- [x] **Step 1:** Project setup, git, GitHub
-- [ ] **Step 2:** Express server that serves a 1×1 tracking pixel
-- [ ] **Step 3:** Log opens and expose a REST API
-- [ ] **Step 4:** Minimal Firefox extension (manifest + popup)
-- [ ] **Step 5:** Content script that injects the pixel into Gmail compose
-- [ ] **Step 6:** Real-time dashboard: polling, local data sync
-- [ ] **Step 7:** Search, filters, and multi-theme responsive UI
-- [ ] **Step 8:** Deploy the server to Render and connect the extension
 
 ## 📜 License
 
