@@ -16,12 +16,21 @@ async function getServer() {
   return (serverUrl || DEFAULT_SERVER).replace(/\/+$/, "");
 }
 
+// Headers for every API call, including the API key if one is saved.
+async function apiHeaders() {
+  const { apiKey } = await browser.storage.local.get("apiKey");
+  return {
+    "Content-Type": "application/json",
+    ...(apiKey && { Authorization: `Bearer ${apiKey}` }),
+  };
+}
+
 // ---------- Talking to the server ----------
 
 async function createTracker({ id, subject, recipient }) {
   const res = await fetch(`${await getServer()}/api/trackers`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: await apiHeaders(),
     body: JSON.stringify({ id, subject, recipient }),
   });
   if (!res.ok) throw new Error(`Server replied ${res.status}`);
@@ -46,12 +55,15 @@ async function doSync() {
 
   let trackers;
   try {
-    const res = await fetch(`${server}/api/trackers`);
-    if (!res.ok) throw new Error(`Server replied ${res.status}`);
+    const res = await fetch(`${server}/api/trackers`, { headers: await apiHeaders() });
+    if (res.status === 401) throw new Error("Wrong or missing API key (see Settings)");
+    if (!res.ok) throw new Error(`${server} replied ${res.status}`);
     trackers = await res.json();
   } catch (err) {
     // Keep the old cached list so the popup still has something to show.
-    await browser.storage.local.set({ syncError: `Can't reach ${server}` });
+    // A TypeError means the request never got an answer (offline, wrong URL).
+    const message = err instanceof TypeError ? `Can't reach ${server}` : err.message;
+    await browser.storage.local.set({ syncError: message });
     return;
   }
 

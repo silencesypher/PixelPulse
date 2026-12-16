@@ -79,9 +79,15 @@
     <!-- Which server to talk to: localhost now, Render later -->
     <details class="card settings area-settings">
       <summary>Settings</summary>
-      <form id="settings-form" class="row">
-        <input id="server-url" type="url" placeholder="http://localhost:3000" required>
+      <form id="settings-form">
+        <label class="field">Server URL
+          <input id="server-url" type="url" placeholder="http://localhost:3000" required>
+        </label>
+        <label class="field">API key <span class="hint">(leave empty for a local server)</span>
+          <input id="api-key" type="password" placeholder="Paste the API_KEY from Render" autocomplete="off">
+        </label>
         <button type="submit" class="btn">Save</button>
+        <span id="settings-saved" class="hint" hidden>Saved ✓</span>
       </form>
       <label class="toggle">
         <input id="auto-track" type="checkbox">

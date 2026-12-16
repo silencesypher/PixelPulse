@@ -29,18 +29,24 @@ async function getServer() {
   return (serverUrl || DEFAULT_SERVER).replace(/\/+$/, ""); // drop trailing slashes
 }
 
-async function setServer(url) {
-  await browser.storage.local.set({ serverUrl: url });
+async function getApiKey() {
+  const { apiKey } = await browser.storage.local.get("apiKey");
+  return apiKey || "";
 }
 
 // ---------- API helper ----------
 
 // Calls the server and returns parsed JSON, or throws a readable error.
 async function api(path, options = {}) {
+  const key = await getApiKey();
   const res = await fetch(`${await getServer()}${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(key && { Authorization: `Bearer ${key}` }),
+    },
   });
+  if (res.status === 401) throw new Error("Wrong or missing API key. Check Settings.");
   if (!res.ok) throw new Error(`Server replied ${res.status}`);
   return res.status === 204 ? null : res.json();
 }
@@ -247,7 +253,10 @@ let events = null;
 
 async function connectLive() {
   events?.close();
-  events = new EventSource(`${await getServer()}/api/events`);
+  // EventSource can't send headers, so the key goes in the URL for this one request.
+  const key = await getApiKey();
+  const query = key ? `?key=${encodeURIComponent(key)}` : "";
+  events = new EventSource(`${await getServer()}/api/events${query}`);
   events.onopen = () => setStatus(true);
   events.onerror = () => setStatus(false); // EventSource retries by itself
   events.onmessage = () => requestSync(); // "something changed" → fetch the details
@@ -326,11 +335,15 @@ $("#open-tab").addEventListener("click", () => {
 
 $("#settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  await setServer($("#server-url").value.trim());
+  const serverUrl = $("#server-url").value.trim().replace(/\/+$/, "");
+  const changedServer = serverUrl !== (await getServer());
+  await browser.storage.local.set({ serverUrl, apiKey: $("#api-key").value.trim() });
   // The cached list belongs to the old server, so throw it away.
-  await browser.storage.local.remove(["trackers", "lastSync", "unseenOpens"]);
+  if (changedServer) await browser.storage.local.remove(["trackers", "lastSync", "unseenOpens"]);
   connectLive();
   requestSync();
+  $("#settings-saved").hidden = false;
+  setTimeout(() => ($("#settings-saved").hidden = true), 1500);
 });
 
 // The Gmail content script listens for this setting and reacts right away.
@@ -344,6 +357,7 @@ $("#auto-track").addEventListener("change", (event) => {
   const { autoTrack, theme } = await browser.storage.local.get(["autoTrack", "theme"]);
   applyTheme(theme);
   $("#server-url").value = await getServer();
+  $("#api-key").value = await getApiKey();
   $("#auto-track").checked = autoTrack !== false; // on by default
 
   await render(); // 1. show cached data instantly

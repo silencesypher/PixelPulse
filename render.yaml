@@ -1,0 +1,20 @@
+# Render Blueprint: tells Render how to build and run PixelPulse.
+# In the Render dashboard: New → Blueprint → pick this repo.
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: pixelpulse
+    runtime: node
+    plan: free
+    rootDir: server            # the server lives in a subfolder of this repo
+    buildCommand: npm ci       # install exactly what package-lock.json lists
+    startCommand: npm start
+    healthCheckPath: /         # Render checks this to know the server is up
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: API_KEY
+        generateValue: true    # Render creates a long random secret for you
+      - key: MONGODB_URI
+        sync: false            # you paste your Atlas connection string in the dashboard
