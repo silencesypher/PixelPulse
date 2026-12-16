@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Environment variables (never commit secrets!)
+.env
+.env.*
+!.env.example
+
+# Logs & local data
+*.log
+npm-debug.log*
+server/data/
+
+# Extension build artifacts
+web-ext-artifacts/
+*.xpi
+*.zip
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
